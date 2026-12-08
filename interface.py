@@ -140,18 +140,6 @@ def is_time_question(text: str) -> bool:
     return any(re.search(pattern, text) for pattern in patterns)
 
 
-    patterns = [
-        r"\bwhat(?:'s| is) the time\b",
-        r"\bwhat time is it\b",
-        r"\bcurrent time\b",
-        r"\btell me (?:the )?(?:current )?time\b",
-        r"\btime right now\b",
-        r"\bshow me the time\b",
-        r"\bgive me (?:the )?(?:current )?time\b",
-    ]
-
-    return any(re.search(pattern, normalized) for pattern in patterns)
-
 
 def get_indian_time() -> str:
     """Return the current time in India, independent of Render's timezone."""
