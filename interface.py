@@ -15,13 +15,14 @@ import main
 
 
 
-BASE = Path(__file__).parent
-OUT = BASE / "outputs"
-UPLOADS = BASE / "uploads"
-FRONTEND = BASE / "frontend"
+BASE = Path(__file__).resolve().parent
+RUNTIME_DIR = Path("/tmp/nova-ai")
 
-OUT.mkdir(exist_ok=True)
-UPLOADS.mkdir(exist_ok=True)
+OUT = RUNTIME_DIR / "outputs"
+UPLOADS = RUNTIME_DIR / "uploads"
+FRONTEND = BASE / "public"
+OUT.mkdir(parents=True, exist_ok=True)
+UPLOADS.mkdir(parents=True, exist_ok=True)
 
 
 app = FastAPI()
