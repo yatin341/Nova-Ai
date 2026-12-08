@@ -150,7 +150,8 @@ def generate_image(prompt):
 
         image_bytes = base64.b64decode(image_base64)
 
-        output_path = "generated_image.png"
+        os.makedirs("/tmp/nova-ai/outputs", exist_ok=True)
+        output_path = "/tmp/nova-ai/outputs/generated_image.png"
 
         with open(output_path, "wb") as f:
             f.write(image_bytes)
@@ -217,7 +218,8 @@ def ai_edit_image(image_path, edit_command):
 
         image_bytes = base64.b64decode(image_base64)
 
-        output_path = "edited_image.png"
+        os.makedirs("/tmp/nova-ai/outputs", exist_ok=True)
+        output_path = "/tmp/nova-ai/outputs/edited_image.png"
 
         with open(output_path, "wb") as output_file:
             output_file.write(image_bytes)
