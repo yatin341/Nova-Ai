@@ -147,10 +147,20 @@ def get_weather(city: str) -> str:
 def fail(msg: str) -> dict:
     return {"reply": msg}
 
-
 def is_time_question(text: str) -> bool:
     text = re.sub(r"\s+", " ", text.lower().strip())
-    return bool(re.search(r"\btime\b", text))
+
+    patterns = [
+        r"\bwhat(?:'s| is) the time\b",
+        r"\bwhat time is it\b",
+        r"\bcurrent time\b",
+        r"\btell me (?:the )?(?:current )?time\b",
+        r"\btime right now\b",
+        r"\bshow me the time\b",
+        r"\bgive me (?:the )?(?:current )?time\b",
+    ]
+
+    return any(re.search(pattern, text) for pattern in patterns)
 
 
     patterns = [
