@@ -1,9 +1,6 @@
 fastapi
-uvicorn
 python-multipart
 groq
 requests
 magic-hour
 python-dotenv
-scipy
-accelerate
