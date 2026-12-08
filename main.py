@@ -290,7 +290,7 @@ def weather():
 
 
 # to store history
-HISTORY_FILE = "history.json"
+HISTORY_FILE = "/tmp/nova-ai/history.json"
 
 
 def save_history(user_message, ai_response):
