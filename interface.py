@@ -342,5 +342,3 @@ def chat(
 
 
 
-app.mount("/files", StaticFiles(directory=OUT), name="files")
-
