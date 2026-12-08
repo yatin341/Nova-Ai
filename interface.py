@@ -7,10 +7,9 @@ from typing import Optional
 from zoneinfo import ZoneInfo
 
 import requests
-import scipy.io.wavfile
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
+
 
 import main
 
@@ -97,29 +96,6 @@ def run_video(call) -> Optional[str]:
 
     return f"/files/{latest.name}"
 
-
-def make_music(prompt: str) -> str:
-    """Generate instrumental music using the existing MusicGen model."""
-    inputs = main.music_processor(
-        text=[prompt],
-        padding=True,
-        return_tensors="pt",
-    ).to(main.MUSICGEN_DEVICE)
-
-    audio = main.music_model.generate(
-        **inputs,
-        max_new_tokens=512,
-    )[0].cpu().numpy()
-
-    name = f"{uuid.uuid4().hex}.wav"
-
-    scipy.io.wavfile.write(
-        OUT / name,
-        rate=main.music_model.config.audio_encoder.sampling_rate,
-        data=audio.T,
-    )
-
-    return f"/files/{name}"
 
 
 def get_weather(city: str) -> str:
@@ -334,15 +310,6 @@ def chat(
                 "media": {"type": "video", "url": url},
             }
 
-        if mode == "music":
-            return {
-                "reply": "Here's your track.",
-                "media": {
-                    "type": "audio",
-                    "url": make_music(text),
-                },
-            }
-
         if mode == "weather":
             return {"reply": get_weather(text)}
 
@@ -376,6 +343,3 @@ def chat(
 
 app.mount("/files", StaticFiles(directory=OUT), name="files")
 
-# Mount frontend last so it doesn't intercept API routes.
-if FRONTEND.exists():
-    app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")
