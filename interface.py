@@ -5,7 +5,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 from zoneinfo import ZoneInfo
-
+from fastapi.responses import FileResponse
 import requests
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -172,7 +172,15 @@ def current_time():
     return {
         "reply": f"The current time in India is {get_indian_time()}."
     }
+@app.get("/files/{filename}")
+def get_media(filename: str):
+    safe_name = Path(filename).name
+    file_path = OUT / safe_name
 
+    if not file_path.is_file():
+        return {"error": "Media file not found"}
+
+    return FileResponse(file_path)
 
 @app.post("/api/chat")
 def chat(
@@ -182,6 +190,9 @@ def chat(
 ):
     text = message.strip()
     low = text.lower().strip()
+
+
+    
 
     try:
         # Handle time questions before AI/Groq.
