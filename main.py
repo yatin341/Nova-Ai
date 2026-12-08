@@ -10,6 +10,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 load_dotenv(override=True)
+os.makedirs("/tmp/nova-ai/outputs", exist_ok=True)
 
 # video api key client
 client = Client(
@@ -58,7 +59,7 @@ def animate_image():
             },
             wait_for_completion=True,
             download_outputs=True,
-            download_directory="."
+            download_directory="/tmp/nova-ai/outputs"
         )
 
         print("✅ Video generated successfully!")
@@ -103,7 +104,7 @@ def edit_video():
             fps_resolution="HALF",
             wait_for_completion=True,
             download_outputs=True,
-            download_directory="."
+           download_directory="/tmp/nova-ai/outputs"
         )
 
         print("✅ Video edited successfully!")
