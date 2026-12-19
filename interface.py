@@ -233,6 +233,7 @@ def get_media(filename: str):
 
     return FileResponse(file_path)
 
+
 @app.post("/api/chat")
 def chat(
     message: str = Form(""),
@@ -242,12 +243,8 @@ def chat(
     text = message.strip()
     low = text.lower().strip()
 
-
-    
-
     try:
-        # Handle time questions before AI/Groq.
-        # This prevents the language model from guessing the time.
+
         if not mode and is_time_question(text):
             return {
                 "reply": (
@@ -256,11 +253,23 @@ def chat(
                 )
             }
 
+
+        if not mode:
+            detected_mode, detected_prompt = detect_intent(text, file)
+
+            if detected_mode:
+                mode = detected_mode
+                text = detected_prompt
+                low = text.lower().strip()
+
+                print(f"Nova detected intent: {mode}")
+
+
         if mode == "image":
             path = main.generate_image(text)
 
             if not path:
-                return fail("Image generation failed.")
+                return fail("Image generation failed. Check server logs.")
 
             return {
                 "reply": "Here's your image.",
@@ -270,6 +279,7 @@ def chat(
                 },
             }
 
+  
         if mode == "edit-image":
             if not file:
                 return fail("Please attach a photo to edit.")
@@ -287,6 +297,7 @@ def chat(
                 },
             }
 
+ 
         if mode == "video":
             url = run_video(
                 lambda: main.client.v1.text_to_video.generate(
@@ -306,9 +317,13 @@ def chat(
 
             return {
                 "reply": "Your video is ready.",
-                "media": {"type": "video", "url": url},
+                "media": {
+                    "type": "video",
+                    "url": url,
+                },
             }
 
+       
         if mode == "animate":
             if not file:
                 return fail("Please attach a photo to animate.")
@@ -333,7 +348,10 @@ def chat(
 
             return {
                 "reply": "Your photo is now animated.",
-                "media": {"type": "video", "url": url},
+                "media": {
+                    "type": "video",
+                    "url": url,
+                },
             }
 
         if mode == "edit-video":
@@ -370,22 +388,26 @@ def chat(
 
             return {
                 "reply": "Your edited video is ready.",
-                "media": {"type": "video", "url": url},
+                "media": {
+                    "type": "video",
+                    "url": url,
+                },
             }
 
+ 
         if mode == "weather":
             return {"reply": get_weather(text)}
-
-        # Handle weather questions in normal chat.
+            
         match = re.search(
             r"(?:weather|temperature)\s+(?:in|of|at)\s+(.+)",
             low,
         )
 
         if match:
-            return {"reply": get_weather(match.group(1).strip())}
+            return {
+                "reply": get_weather(match.group(1).strip())
+            }
 
-        # Normal AI chat.
         answer = main.aiprocess(text)
 
         return {
@@ -393,7 +415,6 @@ def chat(
         }
 
     except Exception:
-        # Keep internal exception details in server logs only.
         import logging
         logging.exception("Error processing /api/chat")
 
