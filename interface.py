@@ -1,17 +1,19 @@
 import re
 import shutil
 import uuid
+import logging
+
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 from zoneinfo import ZoneInfo
-from fastapi.responses import FileResponse
+
 import requests
+import main
+
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-
-
-import main
+from fastapi.responses import FileResponse
 
 
 
@@ -21,6 +23,7 @@ RUNTIME_DIR = Path("/tmp/nova-ai")
 OUT = RUNTIME_DIR / "outputs"
 UPLOADS = RUNTIME_DIR / "uploads"
 FRONTEND = BASE / "public"
+
 OUT.mkdir(parents=True, exist_ok=True)
 UPLOADS.mkdir(parents=True, exist_ok=True)
 
@@ -40,23 +43,10 @@ ALLOWED = {
     ".mp4", ".mov", ".webm"
 }
 
-TIME_PHRASES = {
-    "time",
-    "what time is it",
-    "what's the time",
-    "what is the time",
-    "current time",
-    "tell me the time",
-    "tell me current time",
-    "tell me the current time",
-    "what time is it right now",
-    "what's the current time",
-    "what is the current time",
-    "time right now",
-    "show me the time",
-    "give me the current time",
-}
 
+
+def fail(msg: str) -> dict:
+    return {"reply": msg}
 
 
 def save_upload(f: UploadFile) -> str:
@@ -83,7 +73,6 @@ def publish(src: str, ext: str) -> str:
 
 
 def run_video(call) -> Optional[str]:
-    """Run a video-generation call and return the resulting file URL."""
     before = set(OUT.glob("*.mp4"))
 
     call()
@@ -109,6 +98,7 @@ def get_weather(city: str) -> str:
         f"https://wttr.in/{requests.utils.quote(city)}?format=j1",
         timeout=10,
     )
+
     response.raise_for_status()
 
     current = response.json()["current_condition"][0]
@@ -121,76 +111,12 @@ def get_weather(city: str) -> str:
     )
 
 
-def fail(msg: str) -> dict:
-    return {"reply": msg}
-
-
-def detect_intent(text, uploaded_file=None):
-    """Detect media-generation and editing requests from normal chat."""
-
-    value = text.strip()
-    low = value.lower()
-
-  # Image generation
-    image_match = re.search(
-       r"(?:generate|create|make|draw)\s+(?:me\s+)?"
-       r"(?:an?\s+)?(?:photo|picture|image)\s+(?:of|showing)\s+(.+)",
-      low
-     )
-
-    if image_match:
-        prompt = image_match.group(1).strip()
-        if prompt:
-          return "image", prompt
-
-    # Alternative image requests
-    if re.search(r"\b(i want|i need)\s+(?:an?\s+)?"
-                 r"(?:photo|picture|image)\b", low):
-        return "image", value
-
-    # Video generation
-    video_match = re.search(
-        r"(?:generate|create|make)\s+(?:me\s+)?"
-        r"(?:an?\s+)?video\s*(?:of|showing)?\s*(.*)",
-        low
-    )
-
-    if video_match and video_match.group(1).strip():
-        return "video", value
-
-    if re.search(r"\b(i want|i need)\s+(?:a\s+)?video\b", low):
-        return "video", value
-
-    # Music generation
-    if re.search(
-        r"\b(generate|create|make)\s+(?:me\s+)?"
-        r"(?:some\s+)?(?:music|song|track)\b",
-        low
-    ):
-        return "music", value
-
-    # Animate an attached image
-    if uploaded_file and uploaded_file.content_type:
-        if uploaded_file.content_type.startswith("image/"):
-            if re.search(r"\b(animate|bring to life)\b", low):
-                return "animate", value
-
-            if re.search(r"\b(edit|modify|change|remove|replace|enhance)\b", low):
-                return "edit-image", value
-
-        # Edit an attached video
-        if uploaded_file.content_type.startswith("video/"):
-            if re.search(r"\b(edit|modify|change|trim|enhance)\b", low):
-                return "edit-video", value
-
-    return "", value
-
-
 
 def is_time_question(text: str) -> bool:
     text = re.sub(r"\s+", " ", text.lower().strip())
 
     patterns = [
+        r"^time$",
         r"\bwhat(?:'s| is) the time\b",
         r"\bwhat time is it\b",
         r"\bcurrent time\b",
@@ -203,12 +129,78 @@ def is_time_question(text: str) -> bool:
     return any(re.search(pattern, text) for pattern in patterns)
 
 
-
 def get_indian_time() -> str:
-    """Return the current time in India, independent of Render's timezone."""
     return datetime.now(
         ZoneInfo("Asia/Kolkata")
     ).strftime("%I:%M %p")
+
+
+
+def detect_intent(text: str, uploaded_file=None):
+    value = text.strip()
+    low = value.lower()
+
+    image_patterns = [
+        r"(?:generate|create|make|draw)\s+(?:me\s+)?"
+        r"(?:an?\s+)?(?:photo|picture|image)\s+(?:of|showing)\s+(.+)",
+
+        r"(?:imagine|visualize|picture)\s+(?:a\s+|an\s+|the\s+)?(.+)",
+
+        r"(?:i wish i had|i want|i need)\s+(?:a\s+|an\s+)?"
+        r"(?:photo|picture|image)\s+of\s+(.+)",
+
+        r"(?:show me|give me)\s+(?:a\s+|an\s+)?"
+        r"(?:photo|picture|image)\s+of\s+(.+)",
+    ]
+
+    for pattern in image_patterns:
+        match = re.search(pattern, low)
+
+        if match:
+            prompt = match.group(1).strip()
+
+            if prompt:
+                return "image", prompt
+
+    video_patterns = [
+        r"(?:generate|create|make)\s+(?:me\s+)?"
+        r"(?:a\s+|an\s+)?video\s+(?:of|showing)\s+(.+)",
+
+        r"(?:i want|i need)\s+(?:a\s+)?video\s+of\s+(.+)",
+    ]
+
+    for pattern in video_patterns:
+        match = re.search(pattern, low)
+
+        if match:
+            prompt = match.group(1).strip()
+
+            if prompt:
+                return "video", prompt
+
+    if uploaded_file and uploaded_file.content_type:
+
+        if uploaded_file.content_type.startswith("image/"):
+
+            if re.search(r"\b(animate|bring to life)\b", low):
+                return "animate", value
+
+            if re.search(
+                r"\b(edit|modify|change|remove|replace|enhance)\b",
+                low
+            ):
+                return "edit-image", value
+
+        if uploaded_file.content_type.startswith("video/"):
+
+            if re.search(
+                r"\b(edit|modify|change|trim|enhance)\b",
+                low
+            ):
+                return "edit-video", value
+
+    return "", value
+
 
 
 
@@ -219,10 +211,13 @@ def health():
 
 @app.get("/api/time")
 def current_time():
-    """Direct endpoint for the current time in India."""
     return {
         "reply": f"The current time in India is {get_indian_time()}."
     }
+
+
+
+
 @app.get("/files/{filename}")
 def get_media(filename: str):
     safe_name = Path(filename).name
@@ -240,6 +235,7 @@ def chat(
     mode: str = Form(""),
     file: Optional[UploadFile] = File(None),
 ):
+
     text = message.strip()
     low = text.lower().strip()
 
@@ -253,8 +249,8 @@ def chat(
                 )
             }
 
-
         if not mode:
+
             detected_mode, detected_prompt = detect_intent(text, file)
 
             if detected_mode:
@@ -263,28 +259,35 @@ def chat(
                 low = text.lower().strip()
 
                 print(f"Nova detected intent: {mode}")
-
+                print(f"Prompt: {text}")
 
         if mode == "image":
+
             path = main.generate_image(text)
 
             if not path:
-                return fail("Image generation failed. Check server logs.")
+                return fail(
+                    "Image generation failed. "
+                    "Check the server logs."
+                )
 
             return {
-                "reply": "Here's your image.",
+                "reply": "Here's your generated image.",
                 "media": {
                     "type": "image",
                     "url": publish(path, ".png"),
                 },
             }
 
-  
         if mode == "edit-image":
+
             if not file:
                 return fail("Please attach a photo to edit.")
 
-            path = main.ai_edit_image(save_upload(file), text)
+            path = main.ai_edit_image(
+                save_upload(file),
+                text
+            )
 
             if not path:
                 return fail("Image editing failed.")
@@ -297,8 +300,8 @@ def chat(
                 },
             }
 
- 
         if mode == "video":
+
             url = run_video(
                 lambda: main.client.v1.text_to_video.generate(
                     name="My AI Video",
@@ -323,8 +326,8 @@ def chat(
                 },
             }
 
-       
         if mode == "animate":
+
             if not file:
                 return fail("Please attach a photo to animate.")
 
@@ -355,6 +358,7 @@ def chat(
             }
 
         if mode == "edit-video":
+
             if not file:
                 return fail("Please attach a video to edit.")
 
@@ -394,10 +398,9 @@ def chat(
                 },
             }
 
- 
         if mode == "weather":
             return {"reply": get_weather(text)}
-            
+
         match = re.search(
             r"(?:weather|temperature)\s+(?:in|of|at)\s+(.+)",
             low,
@@ -415,13 +418,9 @@ def chat(
         }
 
     except Exception:
-        import logging
         logging.exception("Error processing /api/chat")
 
         return fail(
             "Something went wrong while processing your request. "
             "Please try again or check the server logs."
         )
-
-
-
