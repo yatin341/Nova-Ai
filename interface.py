@@ -124,6 +124,69 @@ def get_weather(city: str) -> str:
 def fail(msg: str) -> dict:
     return {"reply": msg}
 
+
+def detect_intent(text, uploaded_file=None):
+    """Detect media-generation and editing requests from normal chat."""
+
+    value = text.strip()
+    low = value.lower()
+
+  # Image generation
+    image_match = re.search(
+       r"(?:generate|create|make|draw)\s+(?:me\s+)?"
+       r"(?:an?\s+)?(?:photo|picture|image)\s+(?:of|showing)\s+(.+)",
+      low
+     )
+
+    if image_match:
+        prompt = image_match.group(1).strip()
+        if prompt:
+          return "image", prompt
+
+    # Alternative image requests
+    if re.search(r"\b(i want|i need)\s+(?:an?\s+)?"
+                 r"(?:photo|picture|image)\b", low):
+        return "image", value
+
+    # Video generation
+    video_match = re.search(
+        r"(?:generate|create|make)\s+(?:me\s+)?"
+        r"(?:an?\s+)?video\s*(?:of|showing)?\s*(.*)",
+        low
+    )
+
+    if video_match and video_match.group(1).strip():
+        return "video", value
+
+    if re.search(r"\b(i want|i need)\s+(?:a\s+)?video\b", low):
+        return "video", value
+
+    # Music generation
+    if re.search(
+        r"\b(generate|create|make)\s+(?:me\s+)?"
+        r"(?:some\s+)?(?:music|song|track)\b",
+        low
+    ):
+        return "music", value
+
+    # Animate an attached image
+    if uploaded_file and uploaded_file.content_type:
+        if uploaded_file.content_type.startswith("image/"):
+            if re.search(r"\b(animate|bring to life)\b", low):
+                return "animate", value
+
+            if re.search(r"\b(edit|modify|change|remove|replace|enhance)\b", low):
+                return "edit-image", value
+
+        # Edit an attached video
+        if uploaded_file.content_type.startswith("video/"):
+            if re.search(r"\b(edit|modify|change|trim|enhance)\b", low):
+                return "edit-video", value
+
+    return "", value
+
+
+
 def is_time_question(text: str) -> bool:
     text = re.sub(r"\s+", " ", text.lower().strip())
 
